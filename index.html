@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <title>极速霓虹 · 3D 赛车</title>
+    <meta charset="utf-8">
+    <meta name="description" content="基于 HexGL (MIT) 改造的 3D 赛车小游戏">
+    <link rel="icon" href="favicon.png" type="image/png">
+    <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+    <link rel="stylesheet" href="css/multi.css" type="text/css" charset="utf-8">
+    <link rel="stylesheet" href="css/fonts.css" type="text/css" charset="utf-8">
+    <link rel="stylesheet" href="css/touchcontroller.css" type="text/css" charset="utf-8">
+    <style>
+      body { padding:0; margin:0; }
+      canvas { pointer-events:none; width: 100%; }
+      #overlay{ position: absolute; z-index: 9999; top: 0; left: 0; width: 100%; }
+    </style>
+  </head>
+
+  <body>
+    <div id="step-1">
+      <div id="global"></div>
+      <div id="title">
+        <div class="title-main">极速霓虹</div>
+        <div class="title-sub">NEON RACER 3D</div>
+      </div>
+      <div id="menucontainer">
+        <div id="menu">
+          <div id="start">开始比赛</div>
+          <div id="s-track">赛道：云都高架</div>
+          <div id="s-car">车辆：科幻概念超跑</div>
+          <div id="s-controlType">操控：触屏</div>
+          <div id="s-quality">画质：标准</div>
+          <div id="s-hud">仪表：开</div>
+          <div id="s-godmode" style="display: none">无敌：关</div>
+          <div id="s-credits">关于与授权</div>
+        </div>
+      </div>
+    </div>
+    <div id="step-2" style="display: none">
+      <div id="help-icon"></div>
+      <div id="help-text">点击 / 轻触屏幕继续</div>
+      <div id="ctrl-help">点击 / 轻触屏幕继续</div>
+    </div>
+    <div id="step-3" style="display: none">
+      <div id="loading-title">正在加载赛道…</div>
+      <div id="progressbar"></div>
+    </div>
+    <div id="step-4" style="display: none">
+      <div id="overlay"></div>
+      <div id="main"></div>
+    </div>
+    <div id="step-5" style="display: none">
+      <div id="result-panel">
+        <div id="result-status">完赛</div>
+        <div id="result-label">总用时</div>
+        <div id="time">0'00"000</div>
+        <div id="result-laps"></div>
+        <div id="result-record"></div>
+        <div id="result-board"></div>
+        <div id="result-buttons">
+          <button id="btn-retry" type="button">再来一局</button>
+          <button id="btn-menu" type="button">返回菜单</button>
+        </div>
+      </div>
+      <div id="ctrl-help" class="result-tip">点击 / 轻触任意位置也可重赛</div>
+    </div>
+    <div id="credits" style="display: none">
+      <h3>极速霓虹 · 3D 赛车</h3>
+      <p>基于 <b>BKcore / HexGL</b> 二次开发<br>原作者：Thibaut Despoulain (BKcore)</p>
+      <p>原项目代码与资源采用 MIT 许可证；音效采用 CC BY 3.0 / 公有领域，详见 LICENSE 与 audio/LICENSE。</p>
+      <p>新增两套 GLB 跑车（科幻概念超跑 / 碳纤维超跑）、第二赛道、道具与界面均为本项目原创程序化生成，含 PBR 材质、独立车轮与 UV/法线，仅用于个人学习测试。</p>
+      <h4>点击任意位置返回</h4>
+    </div>
+
+    <div id="leapinfo" style="display: none"></div>
+    <div id="rotate-tip" style="display: none">请横屏游玩以获得最佳体验</div>
+
+    <script src="libs/leap-0.4.1.min.js"></script>
+    <script src="libs/Three.dev.js"></script>
+    <script src="libs/ShaderExtras.js"></script>
+    <script src="libs/postprocessing/EffectComposer.js"></script>
+    <script src="libs/postprocessing/RenderPass.js"></script>
+    <script src="libs/postprocessing/BloomPass.js"></script>
+    <script src="libs/postprocessing/ShaderPass.js"></script>
+    <script src="libs/postprocessing/MaskPass.js"></script>
+    <script src="libs/Detector.js"></script>
+    <script src="libs/Stats.js"></script>
+    <script src="libs/DAT.GUI.min.js"></script>
+
+    <script src="bkcore.coffee/controllers/TouchController.js"></script>
+    <script src="bkcore.coffee/controllers/OrientationController.js"></script>
+    <script src="bkcore.coffee/controllers/GamepadController.js"></script>
+
+    <script src="bkcore.coffee/Timer.js"></script>
+    <script src="bkcore.coffee/ImageData.js"></script>
+    <script src="bkcore.coffee/Utils.js"></script>
+
+    <script src="bkcore/threejs/RenderManager.js"></script>
+    <script src="bkcore/threejs/Shaders.js"></script>
+    <script src="bkcore/threejs/Particles.js"></script>
+    <script src="bkcore/threejs/Loader.js"></script>
+
+    <script src="bkcore/Audio.js"></script>
+
+    <script src="bkcore/hexgl/HUD.js"></script>
+    <script src="bkcore/hexgl/RaceData.js"></script>
+    <script src="bkcore/hexgl/ShipControls.js"></script>
+    <script src="bkcore/hexgl/ShipEffects.js"></script>
+    <script src="bkcore/hexgl/CameraChase.js"></script>
+    <script src="bkcore/hexgl/Gameplay.js"></script>
+
+    <script src="js/GLBLoader.js"></script>
+    <script src="js/RaceCar.js"></script>
+    <script src="js/Items.js"></script>
+    <script src="bkcore/hexgl/tracks/Cityscape.js"></script>
+    <script src="js/tracks/NeonCanyon.js"></script>
+
+    <script src="bkcore/hexgl/HexGL.js"></script>
+
+    <script src="js/TouchUI.js"></script>
+    <script src="launch.js"></script>
+  </body>
+</html>

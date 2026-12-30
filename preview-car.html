@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跑车 GLB 模型预览 · 极速霓虹</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1118;color:#dbe9f5;font-family:system-ui,"Microsoft YaHei",sans-serif}
+  #hud{position:fixed;left:16px;top:14px;z-index:5;background:rgba(10,18,28,.82);border:1px solid #23425c;border-radius:10px;padding:12px 14px;max-width:330px}
+  #hud h2{margin:0 0 8px;font-size:16px;letter-spacing:1px;color:#7ee0ff}
+  .btn{display:inline-block;padding:7px 12px;margin:4px 4px 4px 0;border:1px solid #35607f;border-radius:6px;background:#142638;color:#e5f4ff;cursor:pointer;font-size:13px}
+  .btn.on{background:#1d6c94;border-color:#5cd0ff}
+  #info{font-size:12px;color:#8fb0c8;line-height:1.7;margin-top:6px}
+  #tip{position:fixed;right:16px;bottom:14px;font-size:12px;color:#7e9cb4}
+</style>
+</head>
+<body>
+<div id="hud">
+  <h2>跑车 GLB 模型预览</h2>
+  <div id="btns"></div>
+  <div id="info"></div>
+</div>
+<div id="tip">拖拽旋转 · 滚轮缩放 · 车轮绕 X 轴独立旋转</div>
+<script src="libs/Three.dev.js"></script>
+<script src="js/GLBLoader.js"></script>
+<script>
+(function(){
+  var CARS = [
+    { id:'scifi',  label:'科幻概念超跑', url:'assets/cars/scifi-concept.glb' },
+    { id:'pagani', label:'碳纤维超跑',   url:'assets/cars/pagani-carbon.glb' }
+  ];
+  var renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x0b1118);
+  document.body.appendChild(renderer.domElement);
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(42, window.innerWidth/window.innerHeight, 0.1, 500);
+  window.__scene = scene; window.__renderer = renderer; window.__camera = camera;
+
+  scene.add(new THREE.AmbientLight(0x8fb6d4, 0.75));
+  var key = new THREE.DirectionalLight(0xffffff, 1.25);
+  key.position.set(12, 18, 10); scene.add(key);
+  var fill = new THREE.DirectionalLight(0x66b8ff, 0.6);
+  fill.position.set(-14, 8, -12); scene.add(fill);
+  var rim = new THREE.DirectionalLight(0xff8844, 0.45);
+  rim.position.set(0, 6, -18); scene.add(rim);
+
+  // 地面与网格线（y = -1.5 = 车轮底部）
+  var floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60),
+    new THREE.MeshLambertMaterial({ color:0x101a24 }));
+  floor.rotation.x = -Math.PI/2; floor.position.y = -1.52;
+  scene.add(floor);
+  var gv = [];
+  for (var g = -20; g <= 20; g += 2) {
+    gv.push(new THREE.Vector3(g, -1.5, -20), new THREE.Vector3(g, -1.5, 20));
+    gv.push(new THREE.Vector3(-20, -1.5, g), new THREE.Vector3(20, -1.5, g));
+  }
+  var lg = new THREE.Geometry(); lg.vertices = gv;
+  scene.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color:0x2b5875 }), THREE.LinePieces));
+
+  var templates = {}, current = null, spin = true;
+  var yaw = 0.62, pitch = 0.32, dist = 14.5;
+
+  function load(id, cb) {
+    if (templates[id]) { cb(templates[id]); return; }
+    bkcore.loaders.GLBLoader.load(CARS.filter(function(c){return c.id===id;})[0].url,
+      function(t){ templates[id]=t; cb(t); });
+  }
+  function show(id) {
+    if (current) scene.remove(current);
+    load(id, function(tpl) {
+      current = bkcore.loaders.GLBLoader.instantiate(tpl);
+      scene.add(current);
+      document.getElementById('info').innerHTML =
+        '车型：' + CARS.filter(function(c){return c.id===id;})[0].label + '<br>' +
+        '车轮节点：' + current._wheels.map(function(w){return w.name;}).join(' / ') + '<br>' +
+        '原点：底盘中心 · 车轮底部 y = -1.50（与地面重合）';
+      Array.prototype.forEach.call(document.querySelectorAll('.btn'), function(b){
+        b.className = 'btn' + (b.getAttribute('data-id')===id ? ' on' : '');
+      });
+    });
+  }
+  var box = document.getElementById('btns');
+  CARS.forEach(function(c){
+    var b = document.createElement('div');
+    b.className='btn'; b.setAttribute('data-id', c.id); b.textContent=c.label;
+    b.onclick = function(){ show(c.id); };
+    box.appendChild(b);
+  });
+  var sb = document.createElement('div');
+  sb.className='btn on'; sb.textContent='车轮转动：开';
+  sb.onclick = function(){ spin=!spin; sb.textContent='车轮转动：'+(spin?'开':'关'); sb.className='btn on'; };
+  box.appendChild(sb);
+  show('scifi');
+
+  var dragging=false, lx=0, ly=0;
+  renderer.domElement.addEventListener('mousedown', function(e){ dragging=true; lx=e.clientX; ly=e.clientY; });
+  window.addEventListener('mouseup', function(){ dragging=false; });
+  window.addEventListener('mousemove', function(e){
+    if(!dragging) return;
+    yaw -= (e.clientX-lx)*0.008; pitch = Math.max(-0.15, Math.min(1.25, pitch+(e.clientY-ly)*0.006));
+    lx=e.clientX; ly=e.clientY;
+  });
+  renderer.domElement.addEventListener('wheel', function(e){
+    e.preventDefault(); dist = Math.max(7, Math.min(30, dist + e.deltaY*0.012));
+  });
+  window.addEventListener('resize', function(){
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  var t=0;
+  function tick(){
+    requestAnimationFrame(tick);
+    t+=0.16;
+    if(current && spin) current._updateWheels(t*0.35);
+    camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist, Math.sin(pitch)*dist-0.3, Math.cos(yaw)*Math.cos(pitch)*dist);
+    camera.lookAt(new THREE.Vector3(0,-0.5,0));
+    renderer.render(scene, camera);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>
